@@ -6,7 +6,7 @@ import { getPrices } from "@/lib/pricing/current.ts";
 import { createBooking, saveBooking } from "@/lib/booking/store.ts";
 import { kvConfigured } from "@/lib/booking/kv.ts";
 import { notifyAll } from "@/lib/booking/push.ts";
-import { calcPriceEmail } from "@/lib/mail/bookingEmail.ts";
+import { calcPriceEmail, leadNoticeEmail } from "@/lib/mail/bookingEmail.ts";
 import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
 import { clientIp } from "@/lib/rateLimit.ts";
 import { guard, suspectNote } from "@/lib/spamGuard.ts";
@@ -37,6 +37,7 @@ export async function POST(req: Request) {
   const svc = String(input.service || "move"), label = SVC[svc + "|" + (svc === "move" ? String(input.pkg || "bas") : "")] || "Flytt";
   const price = { total: q.totalAfterRut, lines: q.lines.map((l: { label: string; amount: number }) => ({ label: l.label, amount: l.amount })) };
   const site = process.env.SITE_URL || "https://www.fxflytt.se";
+  let lead: Awaited<ReturnType<typeof createBooking>> | null = null;
   if (kvConfigured()) {
     try {
       const b = await createBooking("web", {
@@ -45,13 +46,15 @@ export async function POST(req: Request) {
         price: { ...price, version: q.version }, message: spamNote + "Fick priset på mejl från prisräknaren – har inte skickat någon förfrågan än.",
       }, { lead: "calc" });
       b.history[0].what = "Prisräknaren: fick priset på mejl";
-      await saveBooking(b);
+      await saveBooking(b); lead = b;
       await notifyAll({ cat: "new", title: "💡 Ny lead från prisräknaren", body: `${name} · ${label} · ${q.totalAfterRut.toLocaleString("sv-SE")} kr${phone ? " · " + phone : ""}`, url: "/admin#" + b.id, tag: b.id });
     } catch (e) { console.error("lead save failed", (e as Error).message); }
   }
   if (mailConfigured()) {
     try { await send(email, calcPriceEmail(name, label, price, site + "/#offert"), COMPANY_TO); }
     catch (e) { console.error("lead mail failed", (e as Error).message); return Response.json({ error: "Kunde inte skicka mejlet just nu. Ring oss på 076-300 07 23." }, { status: 502 }); }
+    // A copy to the office (info@), so a lead is not only a push notice. Never fails the request.
+    if (lead) { try { await send(COMPANY_TO, leadNoticeEmail(lead, site + "/admin#" + lead.id), email); } catch (e) { console.error("lead notice failed", (e as Error).message); } }
   }
   return Response.json({ ok: true, total: q.totalAfterRut });
 }

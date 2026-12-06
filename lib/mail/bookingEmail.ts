@@ -225,3 +225,16 @@ export function questionNoticeEmail(b: Booking, what: "question" | "renew", q: s
   const text = `${subject}\n\n${q ? q + "\n\n" : ""}${b.data.phone}${b.data.email ? " · " + b.data.email : ""}\n\nSvara här: ${adminUrl}`;
   return { subject, html, text };
 }
+
+// To the office: someone used "Få priset på mejl" in the price calculator (a lead, not yet a quote request).
+export function leadNoticeEmail(b: Booking, adminUrl: string) {
+  const total = b.offer?.total ?? b.data.price?.total;
+  const subject = `LEAD FRÅN PRISRÄKNAREN: ${b.data.name}${total ? ` – ${Math.round(total).toLocaleString("sv-SE")} kr` : ""}`;
+  const html = shell(subject, { text: "FICK PRISET PÅ MEJL – HAR INTE BETT OM OFFERT ÄN", bg: "#fff8e6", fg: "#8a5a00" },
+    `<tr><td style="padding:10px 28px 0"><h1 style="margin:0;font-size:24px;color:${INK}">${esc(b.data.name)}</h1></td></tr>` +
+    p(`${b.data.phone ? `<a href="${esc(telHref(b.data.phone))}" style="color:${NAVY};font-weight:700">${esc(b.data.phone)}</a>` : "Inget telefonnummer"}${b.data.email ? " · " + esc(b.data.email) : ""}`) +
+    p("Kunden räknade ut priset och fick det på mejl. Ring eller skriv gärna inom ett par dagar – fråga när de ska flytta.") +
+    summary(b) + button(adminUrl, "Öppna i admin"));
+  const text = `${subject}\n\n${b.data.phone || "Inget telefonnummer"}${b.data.email ? " · " + b.data.email : ""}\n\nKunden räknade ut priset och fick det på mejl (ingen offertförfrågan än).\n\nÖppna: ${adminUrl}`;
+  return { subject, html, text };
+}
