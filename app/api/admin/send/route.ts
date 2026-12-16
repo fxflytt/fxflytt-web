@@ -8,7 +8,7 @@ import { getPrices } from "@/lib/pricing/current.ts";
 import { getSettings } from "@/lib/booking/settings.ts";
 import { validFor, ensureIntro } from "@/lib/booking/offerplus.ts";
 import { offerLinkEmail } from "@/lib/mail/bookingEmail.ts";
-import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
+import { mailConfigured, COMPANY_TO, sendSaved } from "@/lib/mail/send.ts";
 
 export const runtime = "nodejs";
 const SITE = process.env.SITE_URL || "https://www.fxflytt.se";
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!only) {
     if (!b.data.email) return Response.json({ error: "Kunden har ingen e-post – kopiera länken och skicka via SMS." , url }, { status: 400 });
     if (!mailConfigured()) return Response.json({ error: "E-post är inte inställd." }, { status: 503 });
-    try { await send(b.data.email, offerLinkEmail(b, url), COMPANY_TO); }
+    try { await sendSaved(b.data.email, offerLinkEmail(b, url), COMPANY_TO); }
     catch (e) { return Response.json({ error: "Kunde inte skicka: " + (e as Error).message }, { status: 502 }); }
   }
   if (b.status === "new" || b.status === "declined") b.status = "sent";

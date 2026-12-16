@@ -3,7 +3,7 @@
 import { requireUser } from "@/lib/booking/auth.ts";
 import { getBooking, saveBooking, issueToken, applyDiscount } from "@/lib/booking/store.ts";
 import { discountEmail } from "@/lib/mail/bookingEmail.ts";
-import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
+import { mailConfigured, COMPANY_TO, sendSaved } from "@/lib/mail/send.ts";
 
 export const runtime = "nodejs";
 const SITE = process.env.SITE_URL || "https://www.fxflytt.se";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   let mailed = false;
   if (body.send !== false && pct > 0 && b.data.email) {
     if (!mailConfigured()) return Response.json({ error: "E-post är inte inställd." }, { status: 503 });
-    try { await send(b.data.email, discountEmail(b, url), COMPANY_TO); mailed = true; }
+    try { await sendSaved(b.data.email, discountEmail(b, url), COMPANY_TO); mailed = true; }
     catch (e) { return Response.json({ error: "Kunde inte skicka: " + (e as Error).message }, { status: 502 }); }
   }
   b.packages = undefined; b.status = "sent"; b.sentAt = Date.now(); b.reminders = []; if (!b.sentById) { b.sentBy = u.name; b.sentById = u.id; } b.declinedAt = undefined;

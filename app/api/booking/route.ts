@@ -8,7 +8,7 @@ import { notifyAll, recordNote } from "@/lib/booking/push.ts";
 import { kvConfigured } from "@/lib/booking/kv.ts";
 import { getSettings, trustView } from "@/lib/booking/settings.ts";
 import { signedCustomerEmail, companyNoticeEmail, questionNoticeEmail } from "@/lib/mail/bookingEmail.ts";
-import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
+import { send, mailConfigured, COMPANY_TO, sendSaved } from "@/lib/mail/send.ts";
 import { rateLimited, clientIp } from "@/lib/rateLimit.ts";
 import { normPnr, normOrgnr } from "@/lib/booking/pnr.ts";
 
@@ -110,7 +110,7 @@ export async function POST(req: Request) {
   await notifyAll({ cat: "signed", title: "✅ " + b.data.name + " signerade!", body: `${b.offer.total.toLocaleString("sv-SE")} kr · ${b.date}` + (chosen.length ? " · med tillval" : ""), url: "/admin#" + b.id, tag: b.id });
   if (mailConfigured()) {
     await send(COMPANY_TO, companyNoticeEmail(b, "signed", adminUrl), b.data.email || undefined).catch((e) => console.error("notice", e));
-    if (b.data.email) await send(b.data.email, signedCustomerEmail(b), COMPANY_TO).catch((e) => console.error("confirm", e));
+    if (b.data.email) await sendSaved(b.data.email, signedCustomerEmail(b), COMPANY_TO).catch((e) => console.error("confirm", e));
   }
   return Response.json({ ok: true, view: publicView(b) });
 }

@@ -16,7 +16,7 @@ import { priceAdvice } from "@/lib/booking/priceadvice.ts";
 import { offerPdf } from "@/lib/booking/offerpdf.ts";
 import { storePhoto, MAX_BYTES } from "@/lib/booking/photos.ts";
 import { answerEmail } from "@/lib/mail/bookingEmail.ts";
-import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
+import { mailConfigured, COMPANY_TO, sendSaved } from "@/lib/mail/send.ts";
 import { sendSms, smsConfigured, mobileE164 } from "@/lib/sms/send.ts";
 import { askJson, MODEL_FAST, aiConfigured, quote, type JsonSchema } from "@/lib/agents/claude.ts";
 
@@ -111,7 +111,7 @@ Hitta inte på något som inte står i underlaget. Inga priser, inga löften om 
       const url = b.token ? `${SITE}/signera?t=${b.token}` : "";
       let via = "";
       if (b.data.email && mailConfigured()) {
-        try { await send(b.data.email, answerEmail(b, x, url), COMPANY_TO); via = "e-post"; } catch (e) { console.error("answer mail", e); }
+        try { await sendSaved(b.data.email, answerEmail(b, x, url), COMPANY_TO); via = "e-post"; } catch (e) { console.error("answer mail", e); }
       }
       if (!via && b.data.phone && smsConfigured() && mobileE164(b.data.phone)) {
         const first = b.data.name.split(" ")[0];
