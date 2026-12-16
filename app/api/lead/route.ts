@@ -9,6 +9,7 @@ import { notifyAll } from "@/lib/booking/push.ts";
 import { calcPriceEmail, leadNoticeEmail } from "@/lib/mail/bookingEmail.ts";
 import { send, mailConfigured, COMPANY_TO } from "@/lib/mail/send.ts";
 import { clientIp } from "@/lib/rateLimit.ts";
+import { emailTakesMail } from "@/lib/mail/domaincheck.ts";
 import { guard, suspectNote } from "@/lib/spamGuard.ts";
 
 export const runtime = "nodejs";
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
   const name = str(d.name, 120), email = str(d.email, 200).toLowerCase(), phone = str(d.phone, 40);
   if (name.length < 2) return Response.json({ error: "Skriv ditt namn." }, { status: 400 });
   if (!EMAIL_RE.test(email)) return Response.json({ error: "Skriv en giltig e-postadress." }, { status: 400 });
+  if (!(await emailTakesMail(email))) return Response.json({ error: `E-postadressen fungerar inte – domänen ”${email.split("@")[1]}” finns inte. Kontrollera stavningen.` }, { status: 400 });
   if (d.consent !== true) return Response.json({ error: "Du behöver godkänna att vi får kontakta dig." }, { status: 400 });
   const g = await guard("lead", clientIp(req), d.ft, phone);
   if (g.action === "drop") return Response.json({ ok: true });
