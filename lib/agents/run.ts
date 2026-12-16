@@ -29,7 +29,6 @@ import { lastWeek, weekNumbers, analyse, saveReport, getReport, reportEmail, typ
 const SITE = process.env.SITE_URL || "https://www.fxflytt.se";
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
 const kr = (n: number) => Math.round(n).toLocaleString("sv-SE").replace(/ | /g, " ") + " kr";
-const saveSent = async (raw: string) => { try { const { saveToSent } = await import("../mail/imap.ts"); await saveToSent(raw); } catch { /* best effort */ } };
 
 // ---------- Elsa (and Maja's receipt) ----------
 /**
@@ -99,7 +98,6 @@ async function afterMail(m: InMail, ctx: { booking: Booking | null; complaint: C
         await logActivity({ agent: "elsa", what: `TEST: svar till ${m.fromName || m.from} gick till kontoret`, mailId: m.id, auto: true });
         return;
       }
-      await saveSent(o.raw);
       m.answers = [{ at: Date.now(), by: aiBy(s, "elsa"), text }]; m.status = "answered"; m.autoReplied = true; m.draft = "";
       if (m.bookingId) { const b = await getBooking(m.bookingId); if (b) await saveBooking(b, `${aiBy(s, "elsa")} svarade på e-post: "${m.subject.slice(0, 60)}"`); }
       await logActivity({ agent: "elsa", what: `Svarade ${m.fromName || m.from} själv: "${m.subject.slice(0, 60)}"`, mailId: m.id, bookingId: m.bookingId, auto: true });
@@ -120,7 +118,6 @@ async function afterMail(m: InMail, ctx: { booking: Booking | null; complaint: C
       try {
         const o = await teamMail(c.email, replyEmail(m, text), undefined, { inReplyTo: m.messageId || undefined, references: m.references, fromName: `${maja} · FX Flytt` }, s);
         if (o.test) { await updateComplaint(c.id, () => `TESTLÄGE: ${maja}s bekräftelse gick till kontoret, inte till kunden`, aiBy(s, "maja")); return; }
-        await saveSent(o.raw);
         await updateComplaint(c.id, () => `${aiBy(s, "maja")} bekräftade att klagomålet kommit in (svar senast ${c.deadline})`, aiBy(s, "maja"));
         await logActivity({ agent: "maja", what: `Bekräftade till ${c.name || c.email} att klagomålet kommit in`, complaintId: c.id, auto: true });
       } catch { /* the office answers anyway */ }
