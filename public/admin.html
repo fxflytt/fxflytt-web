@@ -79,6 +79,18 @@
   .card h3{margin:0 0 12px;font-size:15px;color:var(--navy);display:flex;align-items:center;gap:8px}
   .card h3 .sub{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted)}
   .sec-h{display:flex;align-items:baseline;gap:10px;margin:6px 2px 10px}.sec-h h2{margin:0;font-size:16px;color:var(--navy)}.sec-h .muted{margin-left:auto}
+  .ob .obtabs{display:flex;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}.ob .obtabs::-webkit-scrollbar{display:none}.ob .obtabs button{white-space:nowrap;flex:1 0 auto;padding-left:10px;padding-right:10px}
+  @media (max-width:520px){.ob .obtabs button{font-size:13px;padding-left:8px;padding-right:8px}}
+  .ob{max-width:760px}
+  .obh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .updf{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.updf span{background:var(--bg,#f1f4f7);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+  .updm{margin-top:10px;font-size:14px;color:var(--muted);white-space:pre-wrap}
+  details.intd{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.intd>summary{cursor:pointer;font-weight:700;font-size:14px}details.intd[open]>summary{margin-bottom:8px}
+  .obbar{position:sticky;bottom:12px;z-index:15;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 26px rgba(13,42,63,.18);margin-top:4px}
+  .obbar .obl{flex:1;min-width:0}.obbar .obt{font-size:20px;font-weight:800;line-height:1.2}.obbar .obt small{font-size:12px;font-weight:600;color:var(--muted)}
+  .obbar .obc{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:700;margin-top:2px}.obbar .obc .ok{color:#1f8a4c}.obbar .obc .no{color:#c2410c}
+  .obbar .obs{font-size:11px;min-height:0}.obbar .obb{display:flex;gap:6px;flex:none}.obbar .btn{margin:0;width:auto;padding-left:14px;padding-right:14px}
+  @media (max-width:899px){.obbar{bottom:calc(72px + env(safe-area-inset-bottom))}}
   .cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
   @media (max-width:1099px){.cols{grid-template-columns:minmax(0,1fr)}}
   .muted{color:var(--muted);font-size:13px}
@@ -690,6 +702,7 @@
     root.querySelectorAll('[data-bulk]').forEach(x=>x.onclick=()=>bulkAction(x.dataset.bulk));
   }
   let selMode=false; const sel=new Set();
+  let detTab='offer', detTabId='';   // the open tab in the offer builder, kept while the same offer is redrawn
   async function bulkAction(action){
     const ids=[...sel], picked=all.filter(b=>sel.has(b.id));
     if(!ids.length) return notify('Välj minst en bokning.');
@@ -1576,7 +1589,7 @@ FX Flytt</textarea>
           ${b.boxes&&boxesLeft(b)&&d.email?`<button class="btn sec" id="bx_mail">Mejla påminnelse till kunden</button>${b.boxes.remindedAt?`<div class="muted" style="margin-top:6px">Påminnelse skickad ${esc(fmtTs(b.boxes.remindedAt))}</div>`:''}`:''}
           ${b.boxes?'<button class="back" id="bx_del" style="padding:10px 0 0;font-size:13px;font-weight:600;color:var(--muted)">Ta bort registreringen</button>':''}
         </div><div id="bx_msg"></div></div>`}
-      <div class="card"><h3>Pris</h3>
+      <div class="card" id="pris"><h3>Pris</h3>
         ${locked?'<div class="warn">Offerten är signerad. Ändrar du priset nu gäller det inte automatiskt – prata med kunden först.</div>':''}
         <label class="f" for="tot">Pris efter RUT (kr)</label><input id="tot" type="number" inputmode="numeric" value="${o?esc(o.total):''}">
         ${o&&!o.custom&&o.lines?.length?`<div class="muted" style="margin-top:6px">${o.lines.map(l=>esc(l.label)+': '+kr(l.amount)).join('<br>')}</div>`:''}
@@ -1584,7 +1597,7 @@ FX Flytt</textarea>
         <label class="f" for="cn">Text till kunden (syns i offerten)</label><textarea id="cn" placeholder="T.ex. Inkl. 4 timmar montering">${esc(o?.customerNote||'')}</textarea>
         <label class="f" for="an">Intern anteckning (syns bara här)</label><textarea id="an">${esc(b.adminNote||'')}</textarea>
         <button class="btn sec" id="save">Spara</button><div id="msg"></div>${isOff&&!locked&&o?.total>0?'<div id="padv"></div>':''}</div>
-      <div class="card"><h3>Offert</h3>
+      <div class="card" id="offr"><h3>Offert</h3>
         ${!locked&&o&&!o.custom&&!b.discount&&/\b(Bas|Premium|Deluxe)\b/.test(d.size||'')&&Number(d.areaM2)>0?`<label class="pkgsw"><input type="checkbox" id="pkgch"${b.pkgChoiceOff?'':' checked'}> Låt kunden välja paket (Bas / Premium / Deluxe) i offerten<small>Priserna räknas när du skickar. Premium och Deluxe säljer ofta mer.</small></label>`:''}
         ${b.packages&&b.status==='sent'?`<div class="muted" style="margin-bottom:6px">Kunden ser: ${b.packages.map(p=>esc(p.name)+' '+kr(p.total)).join(' · ')}</div>`:''}
         ${b.status==='sent'?`<div class="muted">Skickad ${esc(fmtTs(b.sentAt))}. Väntar på kundens signatur.</div>`:''}
@@ -1597,11 +1610,11 @@ FX Flytt</textarea>
           <label class="f" for="vu">Offerten gäller till och med</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="vu" type="date" min="${today()}" value="${esc(b.validUntil||'')}" style="width:auto;flex:1;min-width:150px"><button class="btn sec sm" id="vu_save">Spara datum</button>${b.validUntil?'<button class="btn gray sm" id="vu_none">Ingen slutdag</button>':''}</div>
           <div class="muted" style="margin-top:4px">${b.validUntil?(b.validUntil<today()?`<b style="color:var(--red)">Gick ut ${esc(fmtDate(b.validUntil))}</b> – kunden kan inte signera förrän du väljer ett nytt datum.`:`Kunden ser en nedräkning i offerten. Inga påminnelser skickas efter slutdagen.`):b.status==='new'?'Sätts automatiskt när du skickar (se Inställningar → Offerten).':'Offerten gäller tills vidare.'}</div>
-          <label class="f" for="intro">Personligt meddelande överst i offerten</label>
+          <details class="intd"><summary>✉️ Personligt meddelande överst i offerten <span class="muted">${b.intro?.text?'– ifyllt ✓':b.status==='new'?'– skrivs från mallen när du skickar':'– inget'}</span></summary>
           <div class="ibox">${(()=>{ const i=b.intro; const nmx=i?i.name:''; return i?`<div class="iwho">${i.photo?`<img src="${esc(i.photo)}" alt="">`:`<span class="iini">${esc(nmx.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`}<div><b>${esc(nmx)}</b>${i.title?`<small>${esc(i.title)}</small>`:''}${i.phone?`<small>${esc(i.phone)}</small>`:''}</div></div>`:''; })()}
             <textarea id="intro" rows="5" maxlength="800" placeholder="${b.status==='new'?'Skrivs från mallen när du skickar – eller skriv ett eget här.':'Inget meddelande. Skriv ett eget eller ta mallen.'}">${esc(b.intro?.text||'')}</textarea>
             <div class="btns" style="margin-top:6px"><button class="btn sec sm" id="in_save">Spara meddelandet</button><button class="btn gray sm" id="in_ai">✨ Skriv med AI</button><button class="btn gray sm" id="in_tpl">Från mallen</button>${b.intro?'<button class="btn gray sm" id="in_del">Ta bort</button>':''}</div>
-            <div class="muted" style="margin-top:4px">Visas med ditt namn, foto och telefon – <a href="#installningar" data-goprof>ändra din profil</a>.</div></div>
+            <div class="muted" style="margin-top:4px">Visas med ditt namn, foto och telefon – <a href="#installningar" data-goprof>ändra din profil</a>.</div></div></details>
           <div id="msgo"></div></div>`:''}
         ${locked?`<div class="btns"><button class="btn gray sm" id="o_pdf">📄 Ladda ner PDF</button></div>`:''}
         ${locked?'':`<button class="btn" id="send">${b.status==='sent'?'Skicka offerten igen':'Skicka offert via e-post'}</button><button class="btn sec" id="link">Kopiera länk (för SMS)</button>
@@ -1609,12 +1622,12 @@ FX Flytt</textarea>
         ${b.status==='sent'&&b.data?.email?'<button class="btn sec" id="remind">Skicka påminnelse nu</button>':''}
         <div id="msg2"></div></div>
       ${closingCard(b)}
-      ${!locked&&b.status!=='cancelled'?`<div class="card"><h3>Tillval i offerten</h3>
+      ${!locked&&b.status!=='cancelled'?`<div class="card" id="xcard"><h3>Tillval i offerten</h3>
         <div class="muted">Kunden kan kryssa i dessa på offertsidan – priset uppdateras direkt. Ange pris efter RUT.</div>
         <div class="chips" id="xpre" style="margin-top:8px"></div>
         <div id="xlist"></div>
         <button class="btn sec" id="xsave">Spara tillval</button><div id="msgx"></div></div>`:''}
-      ${(b.status==='declined'||b.status==='sent')&&o?.total>0?`<div class="card"><h3>Ge rabatt${b.decline?.reason==='price'?' <span class="tag no" style="vertical-align:middle">Kunden tyckte priset var för högt</span>':''}</h3>
+      ${(b.status==='declined'||b.status==='sent')&&o?.total>0?`<div class="card" id="disc"><h3>Ge rabatt${b.decline?.reason==='price'?' <span class="tag no" style="vertical-align:middle">Kunden tyckte priset var för högt</span>':''}</h3>
         <div class="muted">Välj rabatt – du ser det nya priset innan något skickas.</div>
         <div class="chips" id="pcts">${[5,10,15,20].map(p=>`<button class="chip" data-p="${p}">${p} %</button>`).join('')}<input id="pct" type="number" inputmode="numeric" min="1" max="50" placeholder="Egen %" style="width:110px"></div>
         <div id="dprev"></div><div id="msg3"></div></div>`:''}
@@ -1641,7 +1654,7 @@ FX Flytt</textarea>
             :(b.status==='new'||b.status==='sent')&&!b.signedAt?`<div style="display:flex;gap:8px"><input id="rc_in" placeholder="Väns kod, t.ex. ANNA-7K2Q" style="text-transform:uppercase"><button class="btn sec sm" id="rc_go">Använd</button></div><div class="muted" style="margin-top:4px">Om kunden har fått en kod av en vän.</div>`:''}
           ${showCode?(b.refCode?`<div style="margin-top:8px">Kundens kod: <b style="font-size:18px;letter-spacing:1px">${esc(b.refCode)}</b></div>${(b.data||{}).phone?`<a class="btn sec sm" style="display:inline-flex;margin-top:6px" href="sms:${esc(String(b.data.phone).replace(/[^\d+]/g,''))}?&body=${encodeURIComponent('Tack för att du flyttade med oss! Tipsa en vän: med koden '+b.refCode+' får din vän rabatt hos FX Flytt, och du får en belöning.')}">SMS:a koden till kunden</a>`:''}`:'<button class="btn sec sm" id="rc_mk" style="margin-top:6px">Skapa kod till kunden</button>'):''}
           ${rw.length?`<div class="calls">${rw.map(r=>`<div><a href="#${esc(r.bookingId)}"><b>${esc(r.name)}</b></a> bokade med koden · ${esc(fmtTs(r.at))} ${r.givenAt?`<span class="tag ok">Belöning given</span>`:`<button class="btn sm" data-rgive="${esc(r.bookingId)}">Belöning given</button>`}</div>`).join('')}</div>`:''}</div>`; })()}
-      <div class="card"><h3>Status</h3><div class="btns">
+      <div class="card" id="stcard"><h3>Status</h3><div class="btns">
         ${b.status!=='done'?'<button class="btn gray" data-s="done">Markera klar</button>':''}
         ${b.status!=='cancelled'?'<button class="btn red" data-s="cancelled">Avboka</button>':''}
         ${['done','cancelled','declined'].includes(b.status)?`<button class="btn gray" data-s="${b.signedAt?'signed':(b.sentAt?'sent':'new')}">Återställ</button>`:''}
@@ -1655,6 +1668,14 @@ FX Flytt</textarea>
     const msg=(el,t,ok)=>{ $(el).innerHTML=`<div class="${ok?'okmsg':'err'}">${esc(t)}</div>`; };
     let lastConflicts=[];
     const patch=async(body)=>{ try{ const nb=await api('/api/admin/bookings?id='+b.id,{method:'PATCH',body:JSON.stringify(body)}); Object.assign(b,nb); const i=all.findIndex(x=>x.id===b.id); if(i>=0) all[i]=nb; lastConflicts=S.conflicts(nb,all,res); updateCounts(); return true; }catch(e){ msg(body&&'crew' in body?'#msgp':body&&body.data?'#cmsg':'#msg',e.message,false); return false; } };
+    // Autosave in the offer builder: every change is saved by itself; flush() waits for what is not saved yet (before send, preview, PDF).
+    const pend=new Set(), queued=new Map();
+    const setSave=(t,bad)=>{ const x=document.getElementById('obsave'); if(x){ x.textContent=t; x.style.color=bad?'var(--red)':''; } };
+    const auto=(key,fn,delay)=>{ const q=queued.get(key); if(q) clearTimeout(q.t);
+      const run=()=>{ queued.delete(key); setSave('Sparar…'); const pr=(async()=>{ try{ if((await fn())===false) throw new Error('se felet ovan'); setSave('Allt sparat ✓'); }catch(e){ setSave('Kunde inte spara – '+e.message,true); } finally{ obRender(); } })(); pend.add(pr); pr.finally(()=>pend.delete(pr)); };
+      if(delay){ setSave('Sparar…'); queued.set(key,{t:setTimeout(run,delay),run}); } else run(); };
+    const flush=async()=>{ for(const q of [...queued.values()]){ clearTimeout(q.t); q.run(); } await Promise.all([...pend]); };
+    let obRender=()=>{};
     // ---- the customer's details: edit in place ----
     const HOMES=['Lägenhet','Villa','Radhus','Parhus','Kontor','Förråd','Annat'];
     const WISH=['Packning','Flyttstäd','Montering','Flyttkartonger','Pianoflytt','Bortforsling','Magasinering'];
@@ -1726,7 +1747,7 @@ FX Flytt</textarea>
       try{ const j=await api('/api/admin/photos?id='+b.id+'&url='+encodeURIComponent(x.dataset.cphrm),{method:'DELETE'}); const i=all.findIndex(y=>y.id===b.id); if(i>=0) all[i]=j.booking; showDetail(b.id,j.booking); }catch(e){ msg('#cph_msg',e.message,false); } });
     // ---- the offer: end date, personal message, questions, Prisråd, PDF ----
     const offPost=async(body,ok,el)=>{ try{ const j=await api('/api/admin/offer?id='+b.id,{method:'POST',body:JSON.stringify(body)}); const i=all.findIndex(x=>x.id===b.id); if(i>=0) all[i]=j.booking; updateCounts(); if(ok) notify(typeof ok==='function'?ok(j):ok); showDetail(b.id,j.booking); return j; }catch(e){ msg(el||'#msgo',e.message,false); } };
-    if($('#o_pdf')) $('#o_pdf').onclick=()=>window.open('/api/admin/offer?id='+encodeURIComponent(b.id)+'&pdf=1','_blank');
+    root.querySelectorAll('#o_pdf').forEach(x=>x.onclick=async()=>{ const w=window.open('about:blank','_blank'); await flush(); const u='/api/admin/offer?id='+encodeURIComponent(b.id)+'&pdf=1'; if(w) w.location=u; else window.open(u,'_blank'); });
     if($('#vu_save')) $('#vu_save').onclick=()=>{ if(!$('#vu').value) return msg('#msgo','Välj ett datum.',false); offPost({validUntil:$('#vu').value},'Slutdatum sparat ✓'); };
     if($('#vu_none')) $('#vu_none').onclick=()=>offPost({validUntil:''},'Offerten gäller tills vidare');
     if($('#in_save')) $('#in_save').onclick=()=>offPost({intro:$('#intro').value},'Meddelandet sparat ✓ – syns i offerten');
@@ -1859,6 +1880,7 @@ FX Flytt</textarea>
     });
     const sendBtn=$('#send'), linkBtn=$('#link');
     if(sendBtn) sendBtn.onclick=async()=>{
+      await flush();
       // Save first so the customer sees what is on screen.
       const body={date:$('#dt').value,time:$('#tm').value,customerNote:$('#cn').value};
       if($('#tot').value) body.total=Number($('#tot').value);
@@ -1875,11 +1897,13 @@ FX Flytt</textarea>
       const pre=[cl?['Flyttstäd'+(m2?' '+m2+' m²':''),cl]:['Flyttstäd',''],['Packning – 2 pers × 3 tim',2*3*hr],['Ned- och montering – 2 pers × 2 tim',2*2*hr],['Flyttkartonger, hyra ('+((P.boxes||{}).qty||50)+' st)',(P.boxes||{}).rent||750],['Flyttkartonger, köp ('+((P.boxes||{}).qty||50)+' st)',(P.boxes||{}).buy||2000],['Bortforsling',''],['Eget tillval','']];
       const draw=()=>{
         $('#xlist').innerHTML=xs.length?xs.map((x,i)=>`<div class="xrow"><input data-i="${i}" data-k="label" value="${esc(x.label)}" placeholder="Namn"><input data-i="${i}" data-k="price" type="number" inputmode="numeric" value="${x.price||''}" placeholder="kr"><button data-del="${i}" aria-label="Ta bort">✕</button></div>`).join(''):'<div class="muted" style="margin:6px 0">Inga tillval än – välj ovan.</div>';
-        $('#xlist').querySelectorAll('input').forEach(inp=>inp.oninput=()=>{ const x=xs[inp.dataset.i]; x[inp.dataset.k]=inp.dataset.k==='price'?Number(inp.value):inp.value; });
-        $('#xlist').querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{ xs.splice(Number(btn.dataset.del),1); draw(); });
+        $('#xlist').querySelectorAll('input').forEach(inp=>inp.oninput=()=>{ const x=xs[inp.dataset.i]; x[inp.dataset.k]=inp.dataset.k==='price'?Number(inp.value):inp.value; xAuto(); });
+        $('#xlist').querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{ xs.splice(Number(btn.dataset.del),1); draw(); xAuto(); });
       };
+      // In the offer builder the extras save themselves (no Spara button needed).
+      const xAuto=()=>{ if(!(isOff&&!locked)) return; auto('x',async()=>{ const nb=await api('/api/admin/bookings?id='+b.id,{method:'PATCH',body:JSON.stringify({extras:xs.filter(x=>x.label||x.price)})}); Object.assign(b,nb); const i=all.findIndex(x=>x.id===b.id); if(i>=0) all[i]=nb; },900); };
       $('#xpre').innerHTML=pre.map((p,i)=>`<button data-i="${i}">+ ${esc(p[0].split(' – ')[0].split(' (')[0])}</button>`).join('');
-      $('#xpre').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{ if(xs.length>=8) return; const p=pre[btn.dataset.i]; xs.push({label:p[0]==='Eget tillval'?'':p[0],price:p[1]||''}); draw(); const l=$('#xlist').querySelectorAll('input'); const last=l[l.length-(p[1]?2:1)]; last&&last.focus(); });
+      $('#xpre').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{ if(xs.length>=8) return; const p=pre[btn.dataset.i]; xs.push({label:p[0]==='Eget tillval'?'':p[0],price:p[1]||''}); draw(); xAuto(); const l=$('#xlist').querySelectorAll('input'); const last=l[l.length-(p[1]?2:1)]; last&&last.focus(); });
       draw();
       $('#xsave').onclick=async()=>{
         try{ await api('/api/admin/bookings?id='+b.id,{method:'PATCH',body:JSON.stringify({extras:xs.filter(x=>x.label||x.price)})}); await load(); await showDetail(b.id); msg('#msgx','Tillvalen är sparade ✓ – kunden ser dem i offerten.',true); }
@@ -1887,6 +1911,63 @@ FX Flytt</textarea>
       };
     }
     bindClosing(b);
+    if(isOff&&!locked) offerBuilder();
+    // ---- Offertbyggaren: an offer that is not signed gets tabs (Offert · Kund · Samtal · Bilder · Historik). The Offert tab is
+    // one column in the order you work – the job, price, extras, date, the offer – with autosave and a send bar that is always visible.
+    function offerBuilder(){
+      const cols=root.querySelector('main .cols'); if(!cols) return;
+      if(detTabId!==b.id){ detTabId=b.id; detTab='offer'; }
+      const kund=cols.firstElementChild&&cols.firstElementChild.firstElementChild;
+      const facts=[d.from&&d.to?d.from+' → '+d.to:(d.from||d.to||''), d.size, d.areaM2?d.areaM2+' m²':'', d.distanceKm?'ca '+d.distanceKm+' km':'', d.home,
+        d.floorFrom?'Från: '+d.floorFrom:'', d.floorTo?'Till: '+d.floorTo:'', d.volume?'Volym '+String(d.volume.m3).replace('.',',')+' m³':'',
+        (d.extras||[]).length?'Önskar: '+d.extras.join(', '):'', d.date?'Önskat datum: '+fmtDate(d.date):''].filter(Boolean);
+      const upd=document.createElement('div'); upd.className='card'; upd.id='upd';
+      upd.innerHTML=`<div class="obh"><h3 style="margin:0">Uppdraget</h3><div style="display:flex;gap:6px">${d.phone?`<a class="btn gray sm" href="${esc(tel(d.phone))}" title="Ring ${esc(d.phone)}">📞</a><a class="btn gray sm" href="sms:${esc(String(d.phone).replace(/\s/g,''))}" title="SMS">💬</a>`:''}<button class="btn gray sm" id="upd_e">✏️ Ändra</button></div></div>
+        <div class="updf">${facts.map(x=>`<span>${esc(x)}</span>`).join('')||'<span class="muted">Inga uppgifter än – tryck Ändra.</span>'}</div>
+        ${d.message?`<div class="updm">💬 ${esc(d.message)}</div>`:''}`;
+      const TABS=[['offer','Offert'],['kund','Kund'],['samtal','Samtal'+((b.calls||[]).length?' ('+b.calls.length+')':'')],['bilder','Bilder'+((b.custPhotos||[]).length?' ('+b.custPhotos.length+')':'')],['mer','Historik']];
+      const tabOf=(el)=>{ const id=el.id, h=(el.querySelector&&el.querySelector('h3')||{}).textContent||'';
+        if(el===kund||/Samma kund|andra bokningar|Tipsa en vän/i.test(h)) return 'kund';
+        if(['upd','qa','pris','xcard','plan','offr','clcard','disc'].includes(id)) return 'offer';
+        if(id==='sales') return 'samtal'; if(id==='cph') return 'bilder'; return 'mer'; };
+      const panes={}; TABS.forEach(([k])=>{ panes[k]=document.createElement('div'); panes[k].className='obpane'; panes[k].dataset.pane=k; });
+      [upd,...[...cols.children].flatMap(c=>[...c.children])].forEach(el=>panes[tabOf(el)].appendChild(el));
+      ['upd','qa','pris','xcard','plan','offr','clcard','disc'].forEach(id=>{ const el=panes.offer.querySelector(':scope > #'+id); if(el) panes.offer.appendChild(el); });
+      const bar=document.createElement('div'); bar.className='seg obtabs';
+      bar.innerHTML=TABS.filter(([k])=>panes[k].children.length).map(([k,l])=>`<button data-t="${k}">${l}</button>`).join('');
+      const sb=document.createElement('div'); sb.className='obbar'; panes.offer.appendChild(sb);
+      const wrap=document.createElement('div'); wrap.className='ob'; wrap.append(bar,...Object.values(panes)); cols.replaceWith(wrap);
+      const show=(t)=>{ if(!panes[t]||!panes[t].children.length) t='offer'; detTab=t; bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.t===t)); Object.entries(panes).forEach(([k,el])=>el.hidden=k!==t); };
+      bar.querySelectorAll('button').forEach(x=>x.onclick=()=>{ show(x.dataset.t); window.scrollTo({top:0}); });
+      show(detTab);
+      $('#upd_e').onclick=()=>{ show('kund'); if($('#cedit')) $('#cedit').click(); window.scrollTo({top:0}); };
+      // One way to save: everything saves itself, so the separate Spara buttons go away.
+      ['#save','#psave','#vu_save','#in_save','#xsave'].forEach(q=>{ const x=$(q); if(x) x.style.display='none'; });
+      const hint=document.createElement('div'); hint.className='muted'; hint.style.marginTop='6px'; hint.textContent='Ändringar sparas automatiskt.'; $('#pris').appendChild(hint);
+      const pr=()=>{ const body={customerNote:$('#cn').value,adminNote:$('#an').value}; if($('#tot').value) body.total=Number($('#tot').value); return patch(body); };
+      ['#tot','#cn','#an'].forEach(q=>{ const x=$(q); if(x) x.addEventListener('change',()=>auto('pris',pr)); });
+      ['#dt','#tm','#du'].forEach(q=>{ const x=$(q); if(x) x.addEventListener('change',()=>auto('plan',()=>patch({date:$('#dt').value,time:$('#tm').value,durationH:$('#du').value?Number($('#du').value):null}))); });
+      const offQuiet=async(body)=>{ const j=await api('/api/admin/offer?id='+b.id,{method:'POST',body:JSON.stringify(body)}); Object.assign(b,j.booking); const i=all.findIndex(x=>x.id===b.id); if(i>=0) all[i]=j.booking; };
+      if($('#vu')) $('#vu').addEventListener('change',()=>{ if($('#vu').value) auto('vu',()=>offQuiet({validUntil:$('#vu').value})); });
+      if($('#intro')) $('#intro').addEventListener('change',()=>{ const v=$('#intro').value.trim(); if(!v&&!b.intro) return; auto('intro',()=>offQuiet({intro:v||null})); });
+      // The send bar: total, what is missing, preview and send.
+      const sendB=$('#send'), prevB=$('#o_prev'); if(sendB) sendB.style.display='none'; if(prevB) prevB.style.display='none';
+      obRender=()=>{
+        const tot=Number(b.offer?.total)||0, date=$('#dt')?$('#dt').value:b.date, nx=(b.extras||[]).length;
+        const chk=(ok,t)=>`<span class="${ok?'ok':'no'}">${ok?'✓':'⚠'} ${esc(t)}</span>`;
+        const label=!d.email?'📱 Länk för SMS':b.status==='sent'?'📤 Skicka igen':'📤 Skicka offert';
+        const st=document.getElementById('obsave'), keep=st?[st.textContent,st.style.color]:['',''];
+        sb.innerHTML=`<div class="obl"><div class="obt">${tot?kr(tot):'Inget pris'}${nx?` <small>+ ${nx} tillval</small>`:''}</div>
+          <div class="obc">${chk(tot>0,'Pris')}${chk(!!date,date?fmtDate(date):'Inget datum')}${chk(!!d.email,d.email?'E-post':'Ingen e-post')}</div><div class="muted obs" id="obsave"></div></div>
+          <div class="obb"><button class="btn gray" id="ob_prev" title="Förhandsgranska">👁</button><button class="btn" id="ob_send">${label}</button></div>`;
+        const ns=document.getElementById('obsave'); ns.textContent=keep[0]; ns.style.color=keep[1];
+        $('#ob_prev').onclick=()=>prevB&&prevB.onclick();
+        $('#ob_send').onclick=()=>{ if(!d.email){ $('#link')&&$('#link').click(); return; }
+          if(!(Number(b.offer?.total)>0)&&!Number($('#tot').value)){ show('offer'); $('#tot').focus(); notify('Skriv ett pris först.'); return; }
+          sendB&&sendB.click(); };
+      };
+      obRender();
+    }
     const remBtn=$('#remind');
     if(remBtn) remBtn.onclick=async()=>{
       if(!confirm('Skicka en påminnelse till '+d.email+' nu?')) return;
@@ -1918,12 +1999,13 @@ FX Flytt</textarea>
       $('#pct').oninput=()=>preview(Math.round(Number($('#pct').value)));
     }
     if($('#o_prev')) $('#o_prev').onclick=async()=>{ const w=window.open('about:blank','_blank');
-      try{ const j=await api('/api/admin/send?id='+b.id+'&preview=1',{method:'POST'}); if(w) w.location=j.url; else window.open(j.url,'_blank'); }catch(e){ if(w) w.close(); msg('#msg2',e.message,false); } };
+      try{ await flush(); const j=await api('/api/admin/send?id='+b.id+'&preview=1',{method:'POST'}); if(w) w.location=j.url; else window.open(j.url,'_blank'); }catch(e){ if(w) w.close(); msg('#msg2',e.message,false); } };
     if($('#o_tpl')) $('#o_tpl').onclick=async()=>{ const name=prompt('Namn på mallen (t.ex. Pianoflytt inom stan):',d.size||''); if(!name) return;
       try{ await api('/api/admin/templates',{method:'POST',body:JSON.stringify({name,size:d.size||'',total:o.total,lines:o.lines||[],customerNote:o.customerNote||''})}); notify('Mallen "'+name+'" är sparad – välj den i Ny offert'); }catch(e){ msg('#msg2',e.message,false); } };
     if($('#o_ver')) $('#o_ver').onclick=async()=>{ if(!confirm('Göra en ny version av offerten? Den här stängs (Ersatt), och du får en kopia att ändra och skicka igen.')) return;
       try{ const n=await api('/api/admin/sales?id='+b.id,{method:'POST',body:JSON.stringify({newVersion:true})}); const i=all.findIndex(x=>x.id===b.id); if(i>=0){ all[i].status='declined'; all[i].nextId=n.id; } all.unshift(n); notify('Version '+n.version+' är skapad – ändra och skicka'); location.hash=n.id; }catch(e){ msg('#msg2',e.message,false); } };
     if(linkBtn) linkBtn.onclick=async()=>{
+      await flush();
       const body={date:$('#dt').value,time:$('#tm').value,customerNote:$('#cn').value};
       if($('#tot').value) body.total=Number($('#tot').value);
       if(!(await patch(body))) return;
