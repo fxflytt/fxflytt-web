@@ -1,5 +1,6 @@
 // POST /api/offer – sends the customer's quote request as an e-mail to the company inbox.
 // Needs SMTP_USER and SMTP_PASS in the Vercel environment (never in the code).
+import { emailTakesMail } from "@/lib/mail/domaincheck.ts";
 import { sendMail } from "@/lib/mail/smtp.ts";
 import { offerEmail, customerConfirmation, type OfferData } from "@/lib/mail/offerEmail.ts";
 import { clientIp } from "@/lib/rateLimit.ts";
@@ -85,6 +86,12 @@ export async function POST(req: Request) {
   if (g.suspicious) data.message = suspectNote(g.reason) + (data.message || "");
   if (g.alert) after(() => notifyAll({ cat: "new", title: "⚠️ Ovanligt många förfrågningar", body: "Fler än 30 förfrågningar från hemsidan den senaste timmen – kan vara spam. De markeras med \"Möjlig spam\".", url: "/admin" }).then(() => {}, () => {}));
   if (!EMAIL_RE.test(data.email || "")) data.email = "";
+  // An address whose domain does not exist would bounce: it goes into the message (the office sees the typo) instead of
+  // the e-mail field, so nobody – not Elsa, Oskar or the receipt – sends to it. The customer is reached by phone.
+  if (data.email && !(await emailTakesMail(data.email))) {
+    data.message = `⚠️ E-postadressen verkar fel: ${data.email} – domänen ”${data.email.split("@")[1]}” finns inte. Ring kunden och kontrollera. ` + (data.message || "");
+    data.email = "";
+  }
   // Save it in the booking system too (if storage is set up). A failure here must not lose the e-mail.
   let adminUrl: string | undefined, createdId = "", photoUrl = "";
   if (kvConfigured()) {
