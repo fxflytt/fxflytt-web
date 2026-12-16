@@ -20,7 +20,18 @@ export function testMail(to: string, m: Mail): Mail {
 export async function teamMail(to: string, m: Mail, replyTo?: string, thread?: Thread, s?: Settings): Promise<{ raw: string; test: boolean }> {
   const st = s || await getSettings();
   if (st.aiTestMode) return { raw: await send(st.aiTestTo || COMPANY_TO, testMail(to, m), replyTo, thread ? { fromName: thread.fromName } : undefined), test: true };
-  return { raw: await send(to, m, replyTo, thread), test: false };
+  const raw = await send(to, m, replyTo, thread);
+  await copyToSent(raw);
+  return { raw, test: false };
+}
+
+/** A copy of what the AI team sent goes into the mailbox's Sent folder (Skickat), so it shows in Outlook / webmail / the phone too.
+ *  Best effort: a slow or failing mailbox never stops the e-mail itself (at most 8 s). Not in test mode – nothing reached a customer then. */
+async function copyToSent(raw: string) {
+  try {
+    const { saveToSent } = await import("../mail/imap.ts");
+    await Promise.race([saveToSent(raw), new Promise((r) => setTimeout(r, 8000))]);
+  } catch { /* best effort */ }
 }
 
 /** Sends an SMS from the AI team. In test mode: to the test number, or not at all when none is set. */
