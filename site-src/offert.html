@@ -527,6 +527,11 @@ html.embed #qform>h2{display:none}
             <div class="full" id="f-hours-wrap" style="display:none"><label class="f" for="f-hours">Hur många timmar packning och montering?</label>
               <select id="f-hours" name="Packningstimmar"><option value="3">3 timmar</option><option value="4">4 timmar</option><option value="5">5 timmar</option><option value="6">6 timmar</option><option value="7">7 timmar</option><option value="8">8 timmar</option><option value="9">9 timmar</option><option value="10">10 timmar</option><option value="11">11 timmar</option><option value="12">12 timmar</option></select>
               <p style="margin:6px 0 0;font-size:.85rem;color:var(--muted)">2 personer, 595 kr/tim efter RUT. Osäker? Välj 3 – vi går igenom det med dig.</p></div>
+            <div class="hr-only" style="display:none"><label class="f" for="f-crew">Antal flyttare</label>
+              <select id="f-crew" name="Antal flyttare"><option value="2">2 flyttare + bil</option><option value="3">3 flyttare + bil</option><option value="4">4 flyttare + bil</option></select></div>
+            <div class="hr-only" style="display:none"><label class="f" for="f-h">Antal timmar</label>
+              <select id="f-h" name="Antal timmar"><option value="3">3 timmar</option><option value="4">4 timmar</option><option value="5">5 timmar</option><option value="6">6 timmar</option><option value="7">7 timmar</option><option value="8">8 timmar</option><option value="9">9 timmar</option><option value="10">10 timmar</option><option value="11">11 timmar</option><option value="12">12 timmar</option></select></div>
+            <p class="full hr-only" id="f-hr-note" style="display:none;margin:0;font-size:.85rem;color:var(--muted)"></p>
             <div class="full"><label class="f" for="kvm">Boyta (m²)</label><input id="kvm" name="Boyta m²" type="number" min="1" max="2000" inputmode="numeric" required placeholder="t.ex. 65"></div>
           </div>
         </div>
@@ -1036,7 +1041,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
     const seen = {};
     form.querySelectorAll('input,select,textarea').forEach(el=>{
       if(!el.name) return;
-      const box=el.closest('.mv-only,.cl-only'); if(box && box.style.display==='none') return;   // not asked for this service
+      const box=el.closest('.mv-only,.cl-only,.hr-only,#f-hours-wrap'); if(box && box.style.display==='none') return;   // not asked for this service
       if(el.type==='checkbox'){ if(el.checked){(seen[el.name]=seen[el.name]||[]).push(el.value);} return; }
       // Lists: the option's own text (e.g. "Bara flytt – Bas"), not its code ("move|bas"); in Swedish also on the English form.
       const o = el.tagName==='SELECT' ? el.selectedOptions[0] : null;
@@ -1216,7 +1221,17 @@ document.getElementById('yr').textContent = new Date().getFullYear();
   const svcInfo=()=>{const el=$('fsvc-info'); if(el) el.innerHTML=SVC_INFO[fsvc.value]||'';
     const dl=fsvc.value==='move|deluxe', hw=$('f-hours-wrap'); if(hw) hw.style.display=dl?'':'none';
     if(dl){ $('c-crew').value='2'; $('c-h').value=$('f-hours').value; }
-    else if(fsvc.value==='hourly|'){ $('c-h').value='3'; }};
+    const hr=fsvc.value==='hourly|'; document.querySelectorAll('#qform .hr-only').forEach(el=>el.style.display=hr?'':'none');
+    if(hr){ $('c-crew').value=$('f-crew').value; $('c-h').value=$('f-h').value; hrNote(); }};
+  // "Flytt per timme": the customer chooses movers and hours in the form too (before: always 3 hours, whatever they wanted).
+  const hrNote=()=>{ const el=$('f-hr-note'); if(!el) return; const r=((window.FX_PRICES||{}).hourly||{})[$('f-crew').value]; const h=+$('f-h').value;
+    el.textContent=r?'Ca '+(r*h).toLocaleString('sv-SE')+' kr efter RUT ('+r+' kr/tim). Minst 3 timmar – du betalar för den tid flytten faktiskt tar.':'Minst 3 timmar – du betalar för den tid flytten faktiskt tar.'; };
+  ['f-crew','f-h'].forEach(id=>$(id).addEventListener('change',()=>{ $('c-crew').value=$('f-crew').value; $('c-h').value=$('f-h').value; hrNote(); calc(); }));
+  // …and the other way: what was chosen in the price calculator is shown in the form.
+  const calcToForm=()=>{ if(fsvc.value!=='hourly|') return; const h=Math.min(12,Math.max(3,Math.round(+$('c-h').value||3)));
+    $('f-crew').value=$('c-crew').value; $('f-h').value=String(h); hrNote(); };
+  ['c-crew','c-h'].forEach(id=>$(id).addEventListener('input',calcToForm));
+  window.addEventListener('fx:prices',hrNote);
   $('f-hours').addEventListener('change',()=>{ $('c-crew').value='2'; $('c-h').value=$('f-hours').value; calc(); });
   fsvc.addEventListener('change',svcInfo); svcInfo();
   function hideIncluded(){ // tillval som redan ingår i vald tjänst döljs
@@ -1242,6 +1257,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
   fsvc.addEventListener('change',formToCalc); fkvm.addEventListener('input',formToCalc);
   $('c-book').addEventListener('click',()=>{
     const svc=$('c-svc').value, pkg=svc==='move'?$('c-pkg').value:'';
+    if(svc==='hourly'){ $('f-crew').value=$('c-crew').value; $('f-h').value=String(Math.min(12,Math.max(3,Math.round(+$('c-h').value||3)))); }
     fsvc.value=svc+'|'+pkg; svcInfo(); fkvm.value=$('c-kvm').value; formToCalc();
   });
   document.querySelectorAll('a[data-pkg]').forEach(a=>a.addEventListener('click',()=>{fsvc.value='move|'+a.dataset.pkg; svcInfo();}));
