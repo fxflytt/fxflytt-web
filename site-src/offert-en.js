@@ -9,6 +9,8 @@
 
   var T = {
     "Begär gratis offert": "Get a free quote",
+    "Antal flyttare": "Number of movers", "Antal timmar": "Number of hours",
+    "Minst 3 timmar – du betalar för den tid flytten faktiskt tar.": "At least 3 hours – you pay for the time the move actually takes.",
     "Svar inom 24 timmar – oftast samma dag.": "Reply within 24 hours – usually the same day.",
     "Utflyttningsadress": "Moving from (address)",
     "Inflyttningsadress": "Moving to (address)",
@@ -115,6 +117,8 @@
   // Text that contains numbers from the price list or the address field
   var R = [
     [/^(\d+) timmar$/, "$1 hours"],
+    [/^(\d) flyttare \+ bil$/, "$1 movers + truck"],
+    [/^Ca (.+) kr efter RUT \((\d+) kr\/tim\)\. Minst 3 timmar – du betalar för den tid flytten faktiskt tar\.$/, "Approx. $1 SEK after RUT ($2 SEK/hour). At least 3 hours – you pay for the time the move actually takes."],
     [/^(\d+) tr$/, function (m, n) { return n === "1" ? "1st floor" : n === "2" ? "2nd floor" : n === "3" ? "3rd floor" : n + "th floor"; }],
     [/^ca ([\d,]+) m³$/, function (m, n) { return "approx. " + n.replace(",", ".") + " m³"; }],
     [/^Avstånd ca (\d+) km · körtid ca (.+)$/, function (m, km, t) { return "Distance approx. " + km + " km · driving time approx. " + t.replace(" tim ", " h ").replace(/ tim$/, " h"); }],
