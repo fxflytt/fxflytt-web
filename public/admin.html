@@ -91,6 +91,8 @@
   .obbar .obc{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:700;margin-top:2px}.obbar .obc .ok{color:#1f8a4c}.obbar .obc .no{color:#c2410c}
   .obbar .obs{font-size:11px;min-height:0}.obbar .obb{display:flex;gap:6px;flex:none}.obbar .btn{margin:0;width:auto;padding-left:14px;padding-right:14px}
   @media (max-width:899px){.obbar{bottom:calc(72px + env(safe-area-inset-bottom))}}
+  details.pcalc{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#f8fafc}details.pcalc>summary{cursor:pointer;font-weight:700;font-size:14px}details.pcalc[open]>summary{margin-bottom:6px}
+  .pcl>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:var(--ink)}.pcl .pct{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
   .cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
   @media (max-width:1099px){.cols{grid-template-columns:minmax(0,1fr)}}
   .muted{color:var(--muted);font-size:13px}
@@ -1592,7 +1594,8 @@ FX Flytt</textarea>
       <div class="card" id="pris"><h3>Pris</h3>
         ${locked?'<div class="warn">Offerten är signerad. Ändrar du priset nu gäller det inte automatiskt – prata med kunden först.</div>':''}
         <label class="f" for="tot">Pris efter RUT (kr)</label><input id="tot" type="number" inputmode="numeric" value="${o?esc(o.total):''}">
-        ${o&&!o.custom&&o.lines?.length?`<div class="muted" style="margin-top:6px">${o.lines.map(l=>esc(l.label)+': '+kr(l.amount)).join('<br>')}</div>`:''}
+        <div id="plines">${o&&!o.custom&&o.lines?.length?`<div class="muted" style="margin-top:6px">${o.lines.map(l=>esc(l.label)+': '+kr(l.amount)).join('<br>')}</div>`:o?.custom&&o.total?'<div class="muted" style="margin-top:6px">Eget pris – kunden ser bara totalen. Vill du visa raderna (t.ex. 3 flyttare × 4 tim)? Räkna med prislistan nedan.</div>':''}</div>
+        ${!locked?`<details class="pcalc" id="pcalc"${o?.custom||!o?.total?' open':''}><summary>🧮 Räkna med prislistan <span class="muted">– tjänst, personer, timmar, m², km</span></summary><div id="pcalc_b"></div></details>`:''}
         ${o?.notIncluded?.length?`<div class="warn"><b>Ingår inte i priset:</b><br>${o.notIncluded.map(esc).join('<br>')}</div>`:''}
         <label class="f" for="cn">Text till kunden (syns i offerten)</label><textarea id="cn" placeholder="T.ex. Inkl. 4 timmar montering">${esc(o?.customerNote||'')}</textarea>
         <label class="f" for="an">Intern anteckning (syns bara här)</label><textarea id="an">${esc(b.adminNote||'')}</textarea>
@@ -1863,6 +1866,39 @@ FX Flytt</textarea>
       };
     }
 
+    // ---- 🧮 Räkna med prislistan: change service, movers, hours, m² or km and put the price list's lines in the offer ----
+    if($('#pcalc_b')){
+      const svc0=(SVC.find(x=>x[1]===d.size)||[])[0]||'move|bas';
+      const m=/(\d) flyttare \+ bil, (\d+) tim/.exec((o?.lines||[]).map(l=>l.label).join(' '))||[];
+      const hm=/(\d)\s*(?:pers|personer|flyttare)[^\d]{0,20}(\d{1,2})\s*(?:h|tim)/i.exec(String(d.message||'').replace(/\b(två|tre|fyra)\b/gi,w=>({två:2,tre:3,fyra:4})[w.toLowerCase()]))||[];
+      const st={svc:svc0==='other|'?'move|bas':svc0,m2:d.areaM2||'',km:d.distanceKm??'',crew:m[1]||hm[1]||'2',h:m[2]||hm[2]||'3'};
+      let tm;
+      const out=(h)=>{ const x=$('#pc_out'); if(x) x.innerHTML=h; };
+      const run=async()=>{ const [sv,pkg]=st.svc.split('|');
+        const body=sv==='hourly'?{service:sv,crew:Number(st.crew),hours:Number(st.h)}:{service:sv,pkg:pkg||undefined,areaM2:Number(st.m2),distanceKm:Number(st.km)||0};
+        if(sv!=='hourly'&&!(Number(st.m2)>0)) return out('Skriv boyta (m²).');
+        out('Räknar…');
+        try{ const q=(await api('/api/price',{method:'POST',body:JSON.stringify(body)})).price;
+          if(!q||!q.totalAfterRut) return out('Det här ges pris efter offert – skriv priset själv ovan.');
+          out(`<div class="pcl">${q.lines.map(l=>`<div><span>${esc(l.label)}</span><b>${kr(l.amount)}</b></div>`).join('')}<div class="pct"><span>Totalt efter RUT</span><b>${kr(q.totalAfterRut)}</b></div></div>
+            <button class="btn" id="pc_use" style="margin-top:8px">Använd ${kr(q.totalAfterRut)} i offerten</button><div class="muted" style="margin-top:4px">Kunden ser raderna ovan i offerten.</div>`);
+          $('#pc_use').onclick=async()=>{ $('#pc_use').disabled=true; await flush();
+            const label=(SVC.find(x=>x[0]===st.svc)||[])[1]; const pb={total:q.totalAfterRut,lines:q.lines.map(l=>({label:l.label,amount:l.amount}))};
+            if(label&&label!==d.size) pb.data={size:label};
+            if(await patch(pb)){ notify('Priset är uppdaterat ✓ – '+kr(q.totalAfterRut)); showDetail(b.id); } else $('#pc_use').disabled=false; };
+        }catch(e){ out(`<span style="color:var(--red)">${esc(e.message)}</span>`); } };
+      const draw=()=>{ const [sv]=st.svc.split('|');
+        $('#pcalc_b').innerHTML=`<label class="f" for="pc_svc">Tjänst</label><select id="pc_svc">${SVC.filter(x=>x[0]!=='other|').map(([v,l])=>`<option value="${v}"${v===st.svc?' selected':''}>${esc(l)}</option>`).join('')}</select>
+          ${sv==='hourly'?`<div class="row2"><div><label class="f" for="pc_crew">Antal flyttare</label><select id="pc_crew">${[2,3,4].map(n=>`<option value="${n}"${String(n)===String(st.crew)?' selected':''}>${n} flyttare + bil</option>`).join('')}</select></div>
+            <div><label class="f" for="pc_h">Antal timmar</label><select id="pc_h">${Array.from({length:22},(_,i)=>i+3).map(n=>`<option value="${n}"${String(n)===String(st.h)?' selected':''}>${n} tim</option>`).join('')}</select></div></div>`
+          :`<div class="row2"><div><label class="f" for="pc_m2">Boyta (m²)</label><input id="pc_m2" type="number" inputmode="numeric" value="${esc(String(st.m2))}"></div>${sv==='move'?`<div><label class="f" for="pc_km">Avstånd (km)</label><input id="pc_km" type="number" inputmode="numeric" value="${esc(String(st.km))}"></div>`:'<div></div>'}</div>`}
+          <div id="pc_out" class="muted" style="margin-top:10px"></div>`;
+        const on=(id,k,redraw)=>{ const x=$('#'+id); if(x) x.addEventListener(x.tagName==='SELECT'?'change':'input',()=>{ st[k]=x.value; if(redraw) draw(); else { clearTimeout(tm); tm=setTimeout(run,350); } }); };
+        on('pc_svc','svc',true); on('pc_crew','crew'); on('pc_h','h'); on('pc_m2','m2'); on('pc_km','km');
+        run(); };
+      $('#pcalc').addEventListener('toggle',()=>{ if($('#pcalc').open&&!$('#pc_svc')) draw(); });
+      if($('#pcalc').open) draw();
+    }
     $('#save').onclick=async()=>{
       const body={date:$('#dt').value,time:$('#tm').value,customerNote:$('#cn').value,adminNote:$('#an').value};
       if($('#tot').value) body.total=Number($('#tot').value);
@@ -1944,7 +1980,8 @@ FX Flytt</textarea>
       // One way to save: everything saves itself, so the separate Spara buttons go away.
       ['#save','#psave','#vu_save','#in_save','#xsave'].forEach(q=>{ const x=$(q); if(x) x.style.display='none'; });
       const hint=document.createElement('div'); hint.className='muted'; hint.style.marginTop='6px'; hint.textContent='Ändringar sparas automatiskt.'; $('#pris').appendChild(hint);
-      const pr=()=>{ const body={customerNote:$('#cn').value,adminNote:$('#an').value}; if($('#tot').value) body.total=Number($('#tot').value); return patch(body); };
+      const pr=async()=>{ const body={customerNote:$('#cn').value,adminNote:$('#an').value}; if($('#tot').value) body.total=Number($('#tot').value); const ok=await patch(body);
+        if(ok&&b.offer?.custom&&$('#plines')) $('#plines').innerHTML='<div class="muted" style="margin-top:6px">Eget pris – kunden ser bara totalen. Vill du visa raderna? Räkna med prislistan nedan.</div>'; return ok; };
       ['#tot','#cn','#an'].forEach(q=>{ const x=$(q); if(x) x.addEventListener('change',()=>auto('pris',pr)); });
       ['#dt','#tm','#du'].forEach(q=>{ const x=$(q); if(x) x.addEventListener('change',()=>auto('plan',()=>patch({date:$('#dt').value,time:$('#tm').value,durationH:$('#du').value?Number($('#du').value):null}))); });
       const offQuiet=async(body)=>{ const j=await api('/api/admin/offer?id='+b.id,{method:'POST',body:JSON.stringify(body)}); Object.assign(b,j.booking); const i=all.findIndex(x=>x.id===b.id); if(i>=0) all[i]=j.booking; };
